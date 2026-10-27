@@ -241,7 +241,7 @@ const vi = {
   'settings.save': 'Lưu cài đặt',
   'settings.database': 'Cơ sở dữ liệu',
   'settings.tools': 'Công cụ',
-  'settings.toolsDesc': 'Phiên bản đang dùng và mới nhất của các công cụ tải xuống.',
+  'settings.toolsDesc': 'Phiên bản đang dùng và mới nhất của các công cụ.',
   'settings.updating': 'Đang cập nhật...',
   'settings.updateYtdlp': 'Cập nhật yt-dlp',
   'settings.updateRclone': 'Cập nhật rclone',

@@ -227,7 +227,7 @@ const en: Messages = {
   'settings.save': 'Save settings',
   'settings.database': 'Database',
   'settings.tools': 'Tools',
-  'settings.toolsDesc': 'Installed and latest versions of download tools.',
+  'settings.toolsDesc': 'Installed and latest versions of tools.',
   'settings.updating': 'Updating...',
   'settings.updateYtdlp': 'Update yt-dlp',
   'settings.updateRclone': 'Update rclone',
