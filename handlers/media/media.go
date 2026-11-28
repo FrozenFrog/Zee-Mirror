@@ -63,6 +63,16 @@ func ffmpegFailure(lang, key string, err error, output []byte) string {
 		utils.EscapeMarkdownV2Code(utils.GetLastLines(string(output), 15)))
 }
 
+// audioOutputPath is the .mp3 written next to inputPath; an input that is
+// already .mp3 gets an "_audio" suffix so ffmpeg never overwrites its input.
+func audioOutputPath(inputPath string) string {
+	base := strings.TrimSuffix(inputPath, filepath.Ext(inputPath))
+	if strings.EqualFold(filepath.Ext(inputPath), ".mp3") {
+		base += "_audio"
+	}
+	return base + ".mp3"
+}
+
 func HandleExtractAudio(s *service.BotService, message *tgbotapi.Message, args string) {
 	if !s.CanUse(message) {
 		return
@@ -97,12 +107,15 @@ func HandleExtractAudio(s *service.BotService, message *tgbotapi.Message, args s
 		}
 	}
 
-	outputPath := strings.TrimSuffix(inputPath, filepath.Ext(inputPath)) + ".mp3"
+	outputPath := audioOutputPath(inputPath)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 
 	if hasAudio, errAudio := s.HasAudioStream(inputPath); errAudio != nil || !hasAudio {
+		if errAudio != nil {
+			slog.Warn("ffprobe audio check failed", "path", inputPath, "error", errAudio)
+		}
 		s.EditMessage(sent.Chat.ID, sent.MessageID, GetErrorMessage(i18n.T(lang, "media_title_no_audio"), i18n.T(lang, "media_no_audio")))
 		return
 	}
@@ -111,15 +124,30 @@ func HandleExtractAudio(s *service.BotService, message *tgbotapi.Message, args s
 	inputName := filepath.Base(inputPath)
 	outputName := filepath.Base(outputPath)
 
-	cmd := execCommand(ctx, "ffmpeg", "-i", inputName, "-vn", "-acodec", "libmp3lame", "-q:a", "2", outputName, "-y")
+	// "./" keeps ffmpeg from reading a name with ':' as a protocol or one
+	// starting with '-' as an option.
+	cmd := execCommand(ctx, "ffmpeg", "-y", "-i", "./"+inputName, "-vn", "-sn", "-dn",
+		"-map", "0:a:0", "-acodec", "libmp3lame", "-q:a", "2", "./"+outputName)
 	cmd.Dir = inputDir
 	output, err := cmd.CombinedOutput()
+	if err == nil {
+		if info, statErr := os.Stat(outputPath); statErr != nil || info.Size() == 0 {
+			err = fmt.Errorf("output file missing or empty: %s", outputName)
+		}
+	}
 	if err != nil {
 		s.EditMessage(sent.Chat.ID, sent.MessageID, GetErrorMessage(i18n.T(lang, "media_title_ffmpeg_error"), ffmpegFailure(lang, "media_extract_failed", err, output)))
 		return
 	}
 
-	content := i18n.T(lang, "media_done_audio", utils.EscapeMarkdownV2Code(filepath.Base(outputPath)))
+	audio := tgbotapi.NewAudio(message.Chat.ID, tgbotapi.FilePath(outputPath))
+	audio.Caption = "🎵 " + outputName
+	audio.ReplyParameters.MessageID = message.MessageID
+	if _, sendErr := s.Bot.Send(audio); sendErr != nil {
+		slog.Warn("Failed to send extracted audio to Telegram", "path", outputPath, "error", sendErr)
+	}
+
+	content := i18n.T(lang, "media_done_audio", utils.EscapeMarkdownV2Code(outputName))
 	pathID := s.StorePath(outputPath)
 	s.EditMessageWithMarkup(sent.Chat.ID, sent.MessageID, GetSuccessMessage(i18n.T(lang, "media_title_extract_done"), content), uploadKeyboard(lang, pathID))
 }

@@ -62,7 +62,7 @@ func (s *MediaService) HasAudioStream(inputPath string) (bool, error) {
 	inputDir := filepath.Dir(inputPath)
 	inputName := filepath.Base(inputPath)
 
-	cmd := execCommand(ctx, "ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", inputName)
+	cmd := execCommand(ctx, "ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", "./"+inputName)
 	cmd.Dir = inputDir
 	output, err := cmd.Output()
 	if err != nil {
