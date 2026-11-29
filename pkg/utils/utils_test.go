@@ -404,6 +404,31 @@ func TestParseFlagsExtended(t *testing.T) {
 			fileName: "My Torrent",
 		},
 		{
+			name:    "audio flag alone means mp3",
+			input:   "https://youtube.com/watch?v=1 -a",
+			url:     "https://youtube.com/watch?v=1",
+			quality: "audio",
+		},
+		{
+			name:    "audio flag with format",
+			input:   "-a M4A https://youtube.com/watch?v=1",
+			url:     "https://youtube.com/watch?v=1",
+			quality: "audio:m4a",
+		},
+		{
+			name:     "audio flag before name keeps the name",
+			input:    "-audio -n Song https://youtube.com/watch?v=1",
+			url:      "https://youtube.com/watch?v=1",
+			quality:  "audio",
+			fileName: "Song",
+		},
+		{
+			name:    "audio flag ignores a word that is not a format",
+			input:   "-a xyz https://youtube.com/watch?v=1",
+			url:     "https://youtube.com/watch?v=1",
+			quality: "audio",
+		},
+		{
 			name:     "all flags combined",
 			input:    "magnet:?xt=urn:btih:mix -z -uz -p secret -q 720 -hs -s en -n Batch One",
 			url:      "magnet:?xt=urn:btih:mix",
@@ -677,5 +702,39 @@ func TestCopyFileAndCalculateDirSize(t *testing.T) {
 	}
 	if size != int64(len(want))*2 {
 		t.Errorf("CalculateDirSize = %d; want %d", size, int64(len(want))*2)
+	}
+}
+
+func TestAudioFormat(t *testing.T) {
+	tests := []struct {
+		quality, format string
+		ok              bool
+	}{
+		{"audio", "mp3", true},
+		{"audio:opus", "opus", true},
+		{"audio:best", "best", true},
+		{"audio:exe", "", false},
+		{"1080p", "", false},
+		{"", "", false},
+	}
+	for _, tt := range tests {
+		format, ok := AudioFormat(tt.quality)
+		if format != tt.format || ok != tt.ok {
+			t.Errorf("AudioFormat(%q) = %q, %v; want %q, %v", tt.quality, format, ok, tt.format, tt.ok)
+		}
+	}
+	for _, f := range AudioFormats {
+		if got, _ := AudioFormat(AudioQuality(f)); got != f {
+			t.Errorf("AudioFormat(AudioQuality(%q)) = %q", f, got)
+		}
+	}
+}
+
+func TestExtractDestSkipsAudioFormat(t *testing.T) {
+	if got := ExtractDest("-a m4a https://x.com/v gdrive:"); got != "gdrive:" {
+		t.Errorf("ExtractDest = %q; want gdrive:", got)
+	}
+	if got := ExtractDest("-a gdrive: https://x.com/v"); got != "gdrive:" {
+		t.Errorf("ExtractDest = %q; want gdrive:", got)
 	}
 }

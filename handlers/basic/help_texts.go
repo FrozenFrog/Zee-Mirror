@@ -55,11 +55,18 @@ func GetHelpLeech(lang string) string {
 }
 
 func GetHelpYTDLP(lang string) string {
-	return helpPage(lang, "ytdlp", "`/ytdlp https://youtube\\.com/watch?v=xxxxx`\n`/ytdlp \\-q 1080p https://tiktok\\.com/@user/video/123`")
+	return helpPage(lang, "ytdlp", "`/ytdlp https://youtube\\.com/watch?v=xxxxx`\n"+
+		"`/y \\-q 1080p https://tiktok\\.com/@user/video/123`\n"+
+		"`/y \\-a https://youtube\\.com/watch?v=xxxxx`\n"+
+		"`/y \\-a m4a \\-n Song https://youtube\\.com/watch?v=xxxxx`\n"+
+		"`/y \\-s en,vi \\-hs https://youtube\\.com/watch?v=xxxxx`")
 }
 
 func GetHelpYTDLPLeech(lang string) string {
-	return helpPage(lang, "ytdlpleech", "`/ytdlpleech https://youtube\\.com/watch?v=xxxxx`")
+	return helpPage(lang, "ytdlpleech", "`/ytdlpleech https://youtube\\.com/watch?v=xxxxx`\n"+
+		"`/yl \\-q 720p \\-s en https://youtube\\.com/watch?v=xxxxx`\n"+
+		"`/yl \\-a opus https://youtube\\.com/watch?v=xxxxx`\n"+
+		"`/yl \\-a flac https://soundcloud\\.com/artist/track`")
 }
 
 func GetHelpViking(lang string) string {

@@ -14,6 +14,7 @@ import (
 	"zee-mirror/internal/organizer"
 	"zee-mirror/internal/queue"
 	"zee-mirror/pkg/i18n"
+	"zee-mirror/pkg/utils"
 	"zee-mirror/plugins/registry"
 )
 
@@ -335,7 +336,9 @@ func findDownloadedFile(dir string, quality string) string {
 			strings.HasSuffix(lowerName, ".m4a") ||
 			strings.HasSuffix(lowerName, ".ogg") ||
 			strings.HasSuffix(lowerName, ".flac") ||
-			strings.HasSuffix(lowerName, ".opus") {
+			strings.HasSuffix(lowerName, ".opus") ||
+			strings.HasSuffix(lowerName, ".aac") ||
+			strings.HasSuffix(lowerName, ".wav") {
 			audioFiles = append(audioFiles, fullPath)
 		} else if strings.HasSuffix(lowerName, ".mp4") ||
 			strings.HasSuffix(lowerName, ".mkv") ||
@@ -345,7 +348,7 @@ func findDownloadedFile(dir string, quality string) string {
 		}
 	}
 
-	if quality == "audio" {
+	if _, audioOnly := utils.AudioFormat(quality); audioOnly {
 		if len(audioFiles) > 0 {
 			return getLargest(audioFiles)
 		}

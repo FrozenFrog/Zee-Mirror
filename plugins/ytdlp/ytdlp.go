@@ -323,7 +323,38 @@ func (e *Engine) burnSubtitles(ctx context.Context, dir string) error {
 	return os.Rename(outputFile, videoFile)
 }
 
+// mediaExts are the extensions a requested name may carry that yt-dlp's
+// output, audio or video, replaces.
+var mediaExts = map[string]bool{
+	".webm": true, ".mp4": true, ".mkv": true, ".mov": true,
+	".mp3": true, ".m4a": true, ".aac": true, ".opus": true, ".ogg": true, ".flac": true, ".wav": true,
+}
+
+// heightAliases maps the resolution names users type to a pixel height.
+var heightAliases = map[string]string{"8k": "4320", "4k": "2160", "2k": "1440"}
+
+// videoHeight is the maximum height that quality asks for ("1080p", "1080",
+// "4k"), or "" for the best available ("best", "", anything else). yt-dlp
+// reads "height<=?1080p" as a file size and so ignores it: the "p" must go.
+func videoHeight(quality string) string {
+	q := strings.ToLower(strings.TrimSpace(quality))
+	if h, ok := heightAliases[q]; ok {
+		return h
+	}
+	q = strings.TrimSuffix(q, "p")
+	if q == "" {
+		return ""
+	}
+	for _, r := range q {
+		if r < '0' || r > '9' {
+			return ""
+		}
+	}
+	return q
+}
+
 func (e *Engine) buildYTDLPArgs(task *domain.Task, outputDir string) []string {
+	audioFormat, audioOnly := utils.AudioFormat(task.Quality)
 	outputTemplate := "%(title)s.%(ext)s"
 	if task.FileName != "" && task.FileName != "video" && task.FileName != "unknown_file" && task.FileName != "watch" {
 		ext := filepath.Ext(task.FileName)
@@ -332,7 +363,7 @@ func (e *Engine) buildYTDLPArgs(task *domain.Task, outputDir string) []string {
 			switch {
 			case lowerExt == ".m3u8":
 				outputTemplate = strings.TrimSuffix(task.FileName, ext) + ".mp4"
-			case task.Quality == "audio" && (lowerExt == ".webm" || lowerExt == ".mp4" || lowerExt == ".mkv"):
+			case audioOnly && mediaExts[lowerExt]:
 				outputTemplate = strings.TrimSuffix(task.FileName, ext) + ".%(ext)s"
 			default:
 				outputTemplate = task.FileName
@@ -361,7 +392,7 @@ func (e *Engine) buildYTDLPArgs(task *domain.Task, outputDir string) []string {
 		"--no-cache-dir",
 	}
 
-	if task.Quality != "audio" {
+	if !audioOnly {
 		args = append(args, "--merge-output-format", "mp4")
 		args = append(args, "--format-sort", "res,fps,codec:vp9,vcodec,br")
 	}
@@ -379,14 +410,13 @@ func (e *Engine) buildYTDLPArgs(task *domain.Task, outputDir string) []string {
 		args = append(args, "--cookies", cookiesPath)
 	}
 
-	if task.Quality != "" {
-		if task.Quality == "audio" {
-			args = append(args, "-f", "bestaudio/best")
-			args = append(args, "-x", "--audio-format", "mp3", "--audio-quality", "4")
-		} else {
-			format := fmt.Sprintf("bestvideo[height<=?%[1]s]+bestaudio/best[height<=?%[1]s]/best[height<=?%[1]s]", task.Quality)
-			args = append(args, "-f", format)
-		}
+	if audioOnly {
+		// -x makes yt-dlp run ffmpeg on the download to convert it.
+		args = append(args, "-f", "bestaudio/best")
+		args = append(args, "-x", "--audio-format", audioFormat, "--audio-quality", "4")
+	} else if h := videoHeight(task.Quality); h != "" {
+		format := fmt.Sprintf("bestvideo[height<=?%[1]s]+bestaudio/best[height<=?%[1]s]/best[height<=?%[1]s]", h)
+		args = append(args, "-f", format)
 	}
 
 	args = append(args, youtubeReferer(task.URL)...)

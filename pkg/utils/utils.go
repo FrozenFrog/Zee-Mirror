@@ -156,6 +156,51 @@ func ExtractMagnetFromText(text string) string {
 	return ""
 }
 
+// AudioFormats are the formats the -a flag accepts, as yt-dlp's
+// --audio-format names them. "best" keeps the source codec, without ffmpeg
+// re-encoding it.
+var AudioFormats = []string{"mp3", "m4a", "aac", "opus", "flac", "wav", "best"}
+
+func isAudioFormat(s string) bool {
+	for _, f := range AudioFormats {
+		if s == f {
+			return true
+		}
+	}
+	return false
+}
+
+// AudioQuality is the task quality that downloads only the audio, converted
+// to format. MP3 keeps the plain "audio" that tasks stored before formats
+// existed carry.
+func AudioQuality(format string) string {
+	if format == "" || format == "mp3" {
+		return "audio"
+	}
+	return "audio:" + format
+}
+
+// AudioFormat reports whether quality downloads only the audio, and in which
+// format.
+func AudioFormat(quality string) (format string, ok bool) {
+	if quality == "audio" {
+		return "mp3", true
+	}
+	if f, found := strings.CutPrefix(quality, "audio:"); found && isAudioFormat(f) {
+		return f, true
+	}
+	return "", false
+}
+
+// audioFlagArg reports whether parts[i+1], after an -a flag, is its format.
+// Without one, -a means MP3 and the next word is read as usual.
+func audioFlagArg(parts []string, i int) (string, bool) {
+	if i+1 < len(parts) && isAudioFormat(strings.ToLower(parts[i+1])) {
+		return strings.ToLower(parts[i+1]), true
+	}
+	return "", false
+}
+
 func ParseFlags(args string) (url string, zip bool, unzip bool, password string, quality string, name string, subs string, hardsub bool) {
 	parts := strings.Fields(args)
 
@@ -176,6 +221,12 @@ func ParseFlags(args string) (url string, zip bool, unzip bool, password string,
 				quality = parts[i+1]
 				i++
 			}
+		case "-a", "-audio":
+			format, ok := audioFlagArg(parts, i)
+			if ok {
+				i++
+			}
+			quality = AudioQuality(format)
 		case "-s", "-subs":
 			if i+1 < len(parts) {
 				subs = parts[i+1]
@@ -207,6 +258,10 @@ func ExtractDest(args string) string {
 		case "-z", "-uz", "-hs", "-hardsub":
 		case "-p", "-q", "-s", "-subs":
 			i++
+		case "-a", "-audio":
+			if _, ok := audioFlagArg(parts, i); ok {
+				i++
+			}
 		case "-n", "-name":
 			for i+1 < len(parts) && !strings.HasPrefix(parts[i+1], "-") && !strings.HasPrefix(parts[i+1], "http") && !strings.HasPrefix(parts[i+1], "magnet:") {
 				i++
